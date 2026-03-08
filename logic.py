@@ -1,68 +1,75 @@
 import sqlite3
+from typing import List, Tuple, Optional
 
 class DatabaseManager:
-    def __init__(self, db_name="bilgi_yarismasi.db"):
+    def __init__(self, db_name: str = "database.db"):
         self.db_name = db_name
-        self.conn = None
-        self.cursor = None
-        # Başlatıldığında tabloyu otomatik oluşturur
+        self.conn: Optional[sqlite3.Connection] = None
+        self.cursor: Optional[sqlite3.Cursor] = None
+        # İlk açılışta tabloyu oluştur
         self.create_table()
 
     def connect(self):
-        """Veritabanı bağlantısını açar."""
+        """Veritabanı bağlantısını kurar ve cursor oluşturur."""
         self.conn = sqlite3.connect(self.db_name)
         self.cursor = self.conn.cursor()
 
     def disconnect(self):
-        """Bağlantıyı güvenli bir şekilde kapatır."""
+        """Bağlantıyı kaydeder ve kapatır."""
         if self.conn:
             self.conn.commit()
             self.conn.close()
+        self.cursor = None
+        self.conn = None
 
     def create_table(self):
-        """Görseldeki id, soru, a, b, cevap yapısını oluşturur."""
+        """Tabloyu görseldeki sütunlara göre hazırlar."""
         self.connect()
-        query = '''
-            CREATE TABLE IF NOT EXISTS sorular (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                soru TEXT NOT NULL,
-                a TEXT NOT NULL,
-                b TEXT NOT NULL,
-                cevap TEXT NOT NULL
-            )
-        '''
-        self.cursor.execute(query)
+        if self.cursor:
+            self.cursor.execute('''
+                CREATE TABLE IF NOT EXISTS sorular (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    soru TEXT NOT NULL,
+                    a TEXT NOT NULL,
+                    b TEXT NOT NULL,
+                    cevap TEXT NOT NULL
+                )
+            ''')
         self.disconnect()
 
-    def soru_ekle(self, soru, a, b, cevap):
-        """Yeni bir soru kaydı oluşturur."""
+    def soru_ekle(self, soru: str, a: str, b: str, cevap: str):
+        """Yeni bir soru ekler."""
         self.connect()
-        query = "INSERT INTO sorular (soru, a, b, cevap) VALUES (?, ?, ?, ?)"
-        self.cursor.execute(query, (soru, a, b, cevap))
+        if self.cursor:
+            query = "INSERT INTO sorular (soru, a, b, cevap) VALUES (?, ?, ?, ?)"
+            self.cursor.execute(query, (soru, a, b, cevap))
         self.disconnect()
-        print(f"Soru eklendi: {soru[:20]}...")
 
-    def tum_sorulari_getir(self):
-        """Tablodaki tüm verileri liste olarak döndürür."""
+    def tum_sorulari_getir(self) -> List[Tuple]:
+        """Tüm soruları liste olarak döndürür. Pylance hatası burada çözüldü."""
         self.connect()
-        self.cursor.execute("SELECT * FROM sorular")
-        veriler = self.cursor.fetchall()
+        veriler = []
+        
+        # 'if self.cursor' kontrolü Pylance'ın "None olabilir" uyarısını durdurur
+        if self.cursor:
+            self.cursor.execute("SELECT * FROM sorular")
+            veriler = self.cursor.fetchall()
+        
         self.disconnect()
         return veriler
 
-# --- KULLANIM ÖRNEĞİ ---
+# --- KULLANIM ÖRNEĞİ (Test etmek için) ---
 if __name__ == "__main__":
     db = DatabaseManager()
 
-    # Görseldeki veriyi ekleyelim
-    db.soru_ekle("bla bla bla", "x", "y", "x")
-    
-    # Başka bir örnek ekleyelim
-    db.soru_ekle("Gökyüzü ne renktir?", "Mavi", "Yeşil", "Mavi")
+    # Örnek veri ekleme
+    db.soru_ekle("Python bir programlama dili midir?", "Evet", "Hayır", "Evet")
+    db.soru_ekle("Görseldeki veri: 'bla bla bla'", "x", "y", "x")
 
-    # Verileri okuyalım
-    soru_listesi = db.tum_sorulari_getir()
+    # Verileri çekme ve ekrana basma
+    sorular = db.tum_sorulari_getir()
     
-    print("\n--- Veritabanındaki Kayıtlar ---")
-    for s in soru_listesi:
-        print(f"ID: {s[0]} | Soru: {s[1]} | A: {s[2]} | B: {s[3]} | Cevap: {s[4]}")
+    print(f"\n{'ID':<5} | {'Soru':<30} | {'A':<10} | {'B':<10} | {'Cevap'}")
+    print("-" * 70)
+    for s in sorular:
+        print(f"{s[0]:<5} | {s[1]:<30} | {s[2]:<10} | {s[3]:<10} | {s[4]}")
